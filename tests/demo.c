@@ -1,7 +1,5 @@
 #include "tdlib.h"
 
-#include "input.h"
-
 #include <stdio.h>
 #include <stdlib.h>
 #include <time.h>
@@ -30,7 +28,15 @@ create_player_model(void)
         {' ', c, {{ -1, 2 }, 0}},
     };
 
-    m = create_model(p, v, 9, pixeldefs);
+    if ((m = load_model(p, v)))
+    {
+        return (m);
+    }
+
+    // m = create_model(p, v, 9, pixeldefs);
+    (void)pixeldefs;
+
+    save_model(m);
 
     return (m);
 }
@@ -76,7 +82,7 @@ player_loop(void)
 
     Model *player = create_player_model();
 
-    if (!player) {
+    if (!player || !player->len) {
         return;
     }
 
@@ -99,7 +105,11 @@ player_loop(void)
             play_entity(entities[i]);
         }
 
+        draw_frame();
+
         usleep(1000);
+
+        // break;
     }
 }
 
@@ -107,9 +117,8 @@ player_loop(void)
 int 
 main(int argc, char **argv)
 {
-    if (argc > 1) {
-        parse_cmdline(argc, argv);
-    }
+    (void)argc;
+    (void)argv;
 
     init();
 

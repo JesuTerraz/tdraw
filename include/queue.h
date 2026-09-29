@@ -68,5 +68,4 @@ int queue_push(Queue *queue, void *val);
 */
 void *queue_pop(Queue *queue);
 
-
 #endif

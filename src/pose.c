@@ -10,6 +10,16 @@ add_pose(Pose a, Pose b)
     return (t);
 }
 
+Pose
+sub_pose(Pose a, Pose b)
+{
+    Pose t;
+    t.x = a.x - b.x;
+    t.y = a.y - b.y;
+
+    return (t);
+}
+
 Pose3D
 add_pose3d(Pose3D a, Pose3D b)
 {
@@ -18,6 +28,18 @@ add_pose3d(Pose3D a, Pose3D b)
 
     t.p = t2D;
     t.z = a.z + b.z;
+
+    return (t);
+}
+
+Pose3D
+sub_pose3d(Pose3D a, Pose3D b)
+{
+    Pose3D t;
+    Pose t2D = sub_pose(a.p, b.p);
+
+    t.p = t2D;
+    t.z = a.z - b.z;
 
     return (t);
 }

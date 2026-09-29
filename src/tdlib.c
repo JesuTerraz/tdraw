@@ -1,8 +1,11 @@
 #include "tdlib.h"
 
-#include "logger.h"
+#include "draw.h"
 
+#include <fcntl.h>
 #include <stdlib.h>
+#include <unistd.h>
+#include <errno.h>
 
 int 
 init()
@@ -31,6 +34,12 @@ draw_frame()
     return start_draw_routine();
 }
 
+int
+save_frame(int z)
+{
+    return save_frame_request(z);
+}
+
 void
 draw_model(Model *model)
 {
@@ -54,8 +63,6 @@ move_model(Model *model, MoveCmd opt)
 {
     Pose offset;
     Pose t;
-    // PixelOp *op;
-    // int i;
 
     if (!model) {
         return;
@@ -109,6 +116,9 @@ move_model(Model *model, MoveCmd opt)
 
     model->p.p = t;
 
+    info("Model now at (%d, %d)",
+        t.x, t.y);
+    
     draw_model(model);
 }
 
@@ -140,4 +150,99 @@ create_model(Pose3D pose, Pose speed, int num_pixels, PixelDef *pixels)
     }
 
     return (model);
+}
+
+void
+save_model(Model *model)
+{
+    int bytes, i;
+    int fg, bg;
+    char c;
+
+    int fd = open("./assets/model", O_WRONLY | O_CREAT, S_IRWXU | S_IRWXG | S_IRWXO);
+    if (fd < 0)
+    {
+        info("Could not create file, failed save");
+        return;
+    }
+
+    // Encode number of pixels first.
+    info("writing model len %d", model->len);
+    bytes = write(fd, &model->len, sizeof(int));
+    if (bytes != sizeof(int))
+    {
+        info("Could not write model len to file %d", bytes);
+        close(fd);
+        return;
+    }
+
+    // Then encode the array of pixels.
+    info("writing model pixels %p", model->pixels);
+    for (i = 0; i < model->len; i++)
+    {
+        sscanf(model->pixels[i]->buf, PIXEL_FORMAT, &fg, &bg, &c);
+        info("Pixel: (%d, %d, %c)", fg, bg, c);
+
+        PixelDef pd = {
+            .c=c,
+            .colors={fg, bg},
+            .offset=model->pixels[i]->pose
+        };
+
+        bytes = write(fd, &pd, sizeof(PixelDef));
+        if (bytes != sizeof(PixelDef))
+        {
+            info("Could not write model pixels to file %d", bytes);
+            close(fd);
+            return;
+        }
+    }
+
+    close(fd);
+}
+
+Model *
+load_model(Pose3D pose, Pose speed)
+{
+    int bytes, fd = 0, num_pixels;
+    PixelDef *pixels;
+    Model *m;
+
+    info("loading model...");
+
+    fd = open("./assets/model", O_RDONLY);
+    if (fd < 0)
+    {
+        info("Could not find file, exiting");
+        return (NULL);
+    }
+
+    info("Opened file %d", fd);
+
+    // Read number of pixels first.
+    bytes = read(fd, &num_pixels, sizeof(int));
+    if (bytes != sizeof(int))
+    {
+        info("Could not load model length: %d", bytes);
+        close(fd);
+        return (NULL);
+    }
+
+    // Then read the pixels.
+    pixels = malloc(num_pixels * sizeof(PixelDef));
+    bytes = read(fd, pixels, num_pixels * sizeof(PixelDef));
+    if (bytes != num_pixels * sizeof(PixelDef))
+    {
+        info("Could not load model pixels: %d", bytes);
+        close(fd);
+        return (NULL);
+    }
+
+    close(fd);
+
+    m = create_model(pose, speed, num_pixels, pixels);
+
+    free(pixels);
+
+    return (m);
 }

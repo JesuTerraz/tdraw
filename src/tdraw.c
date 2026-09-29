@@ -56,6 +56,8 @@ static struct timespec user_last_req;           // Time of users last request.
 static pthread_mutex_t user_mtx;                // Sync user with draw.
 static pthread_cond_t user_request;             // Used to sync draw on user request.
 
+static int user_save;                           // Request for frame save.
+
 static int
 to_tdx(Pose p)
 {
@@ -171,8 +173,14 @@ void
 draw_entry(void)
 {
     // Only draw if user requets.
-    if (static_draw)
-        pthread_cond_wait(&user_request, NULL);
+    pthread_mutex_lock(&user_mtx);
+    while (user_delta && !user_save)
+    {
+        info("Need to wait for user request");
+        pthread_cond_wait(&user_request, &user_mtx);
+
+        info("U Delta: %d, U Save: %d", user_delta, user_save);
+    }
 
     // No writer should start
     pthread_mutex_lock(&semaphore.mtx);
@@ -182,6 +190,7 @@ draw_entry(void)
     while (semaphore.writers)
         pthread_cond_wait(&semaphore.write_done, &semaphore.mtx);
 
+    info("No writers, continuing...");
     pthread_mutex_unlock(&semaphore.mtx);
 }
 
@@ -197,8 +206,8 @@ draw_exit(void)
     pthread_cond_broadcast(&semaphore.draw_done);
 
     // User will be waiting on draw to complete.
-    if (static_draw)
-        pthread_cond_broadcast(&user_request);
+    pthread_mutex_unlock(&user_mtx);
+    pthread_cond_broadcast(&user_request);
 }
 
 /*
@@ -228,7 +237,7 @@ void *
 draw_routine(void *arg)
 {
     (void)arg;
-    struct timespec end, start;
+    struct timespec end, start, user_end;
     double delta = 0.0, elapsed_time = 0.0, avg_delta = 0.0;
     double fps = 0.0, time_left = 0.0;
     double num_operations = 0.0, total_operations = 0.0;
@@ -249,6 +258,17 @@ draw_routine(void *arg)
         // Entry Routine.
         draw_entry();
 
+        if (user_save)
+        {
+            info("Saving...");
+            save();
+
+            user_save = 0;
+
+            draw_exit();
+            continue;
+        }
+
         // Actual Routine.
         clock_gettime(CLOCK_MONOTONIC, &start);
         draw();
@@ -261,12 +281,23 @@ draw_routine(void *arg)
             total_operations += num_operations;
         }
 
+        clock_gettime(CLOCK_MONOTONIC, &user_end);
+
+        user_delta = (user_end.tv_sec - user_last_req.tv_sec)
+            + ((user_end.tv_nsec - user_last_req.tv_nsec) / 1000000000.0);
+
+        // user_delta is probably bogus here.
+        if (!user_last_req.tv_sec && !user_last_req.tv_nsec)
+            user_delta = -1;
+
+        clock_gettime(CLOCK_MONOTONIC, &user_last_req);
+
         // Exit Routine.
         draw_exit();
 
         // Calculate how long the draw took.
         delta = (end.tv_sec - start.tv_sec)
-            + ((end.tv_nsec - start.tv_nsec)  / 1000000000.0);
+            + ((end.tv_nsec - start.tv_nsec) / 1000000000.0);
 
         if (REPORT_FPS)
         {
@@ -343,7 +374,7 @@ balance_routine(Model *model, OperationType op)
             return (NULL);
 
         pix = model->pixels[i];
-        
+
         pop->opts.pose = add_pose3d(model->p, pix->pose);
         pop->pixel = pix;
         pop->op = op;
@@ -371,6 +402,63 @@ balance_routine(Model *model, OperationType op)
     return (NULL);
 }
 
+/* tdlib called functions. */
+
+double
+start_draw_routine()
+{
+    double delta;
+
+    info("Starting draw routine");
+
+    pthread_mutex_lock(&user_mtx);
+
+    // Let draw routine start.
+    pthread_cond_signal(&user_request);
+
+    user_delta = 0;
+
+    // Wait until draw is complete.
+    pthread_cond_wait(&user_request, &user_mtx);
+
+    info("User delta %f", user_delta);
+
+    // Record the current user_delta as set by draw routine.
+    delta = user_delta;
+
+    pthread_mutex_unlock(&user_mtx);
+
+    return delta;
+}
+
+int
+save_frame_request(int z)
+{
+    int save;
+    (void)z;
+
+    info("Starting Save Request");
+
+    pthread_mutex_lock(&user_mtx);
+
+    // Let draw routine start.
+    pthread_cond_signal(&user_request);
+
+    user_save = 1;
+
+    // Wait until save  is complete
+    pthread_cond_wait(&user_request, &user_mtx);
+
+    info("Save complete!");
+
+    save = user_save;
+    user_save = 0;
+
+    pthread_mutex_unlock(&user_mtx);
+
+    return save;
+}
+
 void
 start_tdraw(void)
 {
@@ -386,6 +474,13 @@ start_tdraw(void)
     pthread_mutex_init(&semaphore.mtx, NULL);
     pthread_cond_init(&semaphore.write_done, NULL);
     pthread_cond_init(&semaphore.draw_done, NULL);
+
+    static_draw = 1;
+    user_delta = -1;
+    clock_gettime(CLOCK_MONOTONIC, &user_last_req);
+
+    pthread_mutex_init(&user_mtx, NULL);
+    pthread_cond_init(&user_request, NULL);
 
     // Only one drawing thread:
     pthread_create(&dtid, NULL, draw_routine, NULL);

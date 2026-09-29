@@ -3,6 +3,7 @@
 
 #include "model.h"
 #include "tdraw.h"
+#include "logger.h"
 
 
 /*
@@ -19,6 +20,11 @@ int shutdown();
  * Explicit draw times.
 */
 double draw_frame();
+
+/*
+ * Screenshot.
+*/
+int save_frame(int z);
 
 /*
  * Draw a model.
@@ -39,5 +45,15 @@ void move_model(Model *model, MoveCmd opt);
  * Create a model.
 */
 Model *create_model(Pose3D pose, Pose speed, int num_pixels, PixelDef *pixels);
+
+/*
+ * Save model to file.
+*/
+void save_model(Model *model);
+
+/*
+ * Load model from file.
+*/
+Model *load_model(Pose3D pose, Pose speed);
 
 #endif

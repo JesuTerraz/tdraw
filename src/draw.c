@@ -1,9 +1,9 @@
 #include "draw.h"
 
-#include "codes.h"
 #include "queue.h"
 #include "logger.h"
 
+#include <fcntl.h>
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
@@ -11,7 +11,6 @@
 #include <unistd.h>
 
 #define TO_SDX(row, col)    ((row - 1) * (rowlen)) + ((col - 1) * (PIXELLEN))
-#define PIXEL_FORMAT    (SET_BFG_FORMAT SET_BG_FORMAT "%c")
 #define TO_FDX(col)       (col * PIXELLEN)
 #define TO_PDX(row, col)    ((row - 1) * (WINSIZE.y) + (col - 1))
 
@@ -29,7 +28,7 @@ static int rowlen;
 /*
  * Represents a queue of pixels that want to be drawn to a position.
  *  The first pixel an any queue is always written.
- *  If a pixel is the first by the time draw() is called, this pixel is draw.
+ *  If a pixel is the first by the time draw() is called, this pixel is drawn.
  * 
  *  IMPORTANT: Use PDX to index.
 */
@@ -52,7 +51,7 @@ Pose WINSIZE;
 /* Private methods */
 
 static int
-draw_buf(char *buf, int buflen)
+draw_buf(char *buf, int buflen, int fd)
 {
     Pose home = { 1, 1 };
     if (setcsr(home) < 0) 
@@ -63,7 +62,7 @@ draw_buf(char *buf, int buflen)
     int total = 0;
     while (total < buflen)
     {
-        int n = write(STDOUT_FILENO, buf + total, buflen - total);
+        int n = write(fd, buf + total, buflen - total);
 
         if (n <= 0)
         {
@@ -76,15 +75,11 @@ draw_buf(char *buf, int buflen)
     return (0);
 }
 
-static int
-draw_scr(void)
-{
-    return (draw_buf(scr, scrlen));
-}
-
 static int 
 write_point(const char *buf, int buflen, Pose p)
 {
+    info("Writing to (%d, %d)", p.x, p.y);
+
     if (check_bounds(p, WINSIZE)) {
         return (-1);
     }
@@ -102,7 +97,14 @@ write_point(const char *buf, int buflen, Pose p)
 void 
 draw(void) 
 {
-    draw_scr();
+    draw_buf(scr, scrlen, STDOUT_FILENO);
+}
+
+void
+save(void)
+{
+    int fd = open("./saves/frame", O_WRONLY | O_CREAT, 0);
+    draw_buf(scr, scrlen, fd);
 }
 
 /* Set a pixel on the buffer. */
