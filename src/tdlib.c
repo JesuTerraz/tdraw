@@ -3,9 +3,12 @@
 #include "draw.h"
 
 #include <fcntl.h>
+#include <string.h>
 #include <stdlib.h>
 #include <unistd.h>
 #include <errno.h>
+
+int MAX_FILELEN = 100;
 
 int 
 init()
@@ -202,22 +205,34 @@ save_model(Model *model)
 }
 
 Model *
-load_model(Pose3D pose, Pose speed)
+load_model(Pose3D pose, Pose speed, char *filepath)
 {
     int bytes, fd = 0, num_pixels;
     PixelDef *pixels;
     Model *m;
+    char modelpath[MAX_FILELEN];
+
+    memcpy(modelpath, "\0", MAX_FILELEN);
 
     info("loading model...");
 
-    fd = open("./assets/model", O_RDONLY);
-    if (fd < 0)
+    if (MAX_FILELEN <= (int)strlen(filepath) + 9)
     {
-        info("Could not find file, exiting");
+        info("bad filepath, too long");
         return (NULL);
     }
 
-    info("Opened file %d", fd);
+    memcpy(modelpath, "./assets/", 9);
+    strlcat(modelpath, filepath, MAX_FILELEN);
+
+    fd = open(modelpath, O_RDONLY);
+    if (fd < 0)
+    {
+        info("Could not find file, exiting %s", modelpath);
+        return (NULL);
+    }
+
+    info("Opened file %d - %s", fd, modelpath);
 
     // Read number of pixels first.
     bytes = read(fd, &num_pixels, sizeof(int));
@@ -240,9 +255,16 @@ load_model(Pose3D pose, Pose speed)
 
     close(fd);
 
+    // info("Creating model (%d - %p)", num_pixels, pixels);
     m = create_model(pose, speed, num_pixels, pixels);
 
     free(pixels);
 
     return (m);
 }
+
+// Model *
+// load_model_p(char *filepath)
+// {
+
+// }

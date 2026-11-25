@@ -54,6 +54,6 @@ void save_model(Model *model);
 /*
  * Load model from file.
 */
-Model *load_model(Pose3D pose, Pose speed);
+Model *load_model(Pose3D pose, Pose speed, char *filepath);
 
 #endif

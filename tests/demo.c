@@ -28,12 +28,12 @@ create_player_model(void)
         {' ', c, {{ -1, 2 }, 0}},
     };
 
-    if ((m = load_model(p, v)))
-    {
-        return (m);
-    }
+    // if ((m = load_model(p, v)))
+    // {
+    //     return (m);
+    // }
 
-    // m = create_model(p, v, 9, pixeldefs);
+    m = create_model(p, v, 9, pixeldefs);
     (void)pixeldefs;
 
     save_model(m);

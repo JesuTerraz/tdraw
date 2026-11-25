@@ -272,7 +272,7 @@ loop()
                     queue_push(&models, m);
                     break;
                 case LOAD:
-                    m = load_model(cursor->p, s);
+                    m = load_model(cursor->p, s, "model");
                     draw_model(m);
                     queue_push(&models, m);
                     break;
