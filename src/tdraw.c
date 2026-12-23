@@ -428,9 +428,15 @@ balance(Model *model, OperationType op)
 double
 start_draw_routine()
 {
-    double delta;
+    double delta = 0;
 
     info("Starting draw routine");
+
+    if (!ENABLE_ASYNC)
+    {
+        draw();
+        return (delta);
+    }
 
     pthread_mutex_lock(&user_mtx);
 
@@ -455,10 +461,18 @@ start_draw_routine()
 int
 save_frame_request(int z)
 {
-    int save;
+    int saved;
+
     (void)z;
+    (void)saved;
 
     info("Starting Save Request");
+
+    if (!ENABLE_ASYNC)
+    {
+        save();
+        return (1);
+    }
 
     pthread_mutex_lock(&user_mtx);
 
@@ -472,12 +486,12 @@ save_frame_request(int z)
 
     info("Save complete!");
 
-    save = user_save;
+    saved = user_save;
     user_save = 0;
 
     pthread_mutex_unlock(&user_mtx);
 
-    return save;
+    return (saved);
 }
 
 void
