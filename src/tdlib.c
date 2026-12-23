@@ -49,7 +49,7 @@ draw_model(Model *model)
     if (!model)
         return;
 
-    balance_routine(model, SET);
+    balance(model, SET);
 }
 
 void
@@ -58,7 +58,7 @@ remove_model(Model *model)
     if (!model)
         return;
 
-    balance_routine(model, REMOVE);
+    balance(model, REMOVE);
 }
 
 void

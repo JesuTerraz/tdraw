@@ -34,6 +34,6 @@ void start_tdraw();
 
 double start_draw_routine();
 int save_frame_request(int z);
-void *balance_routine(Model *model, OperationType op);
+void *balance(Model *model, OperationType op);
 
 #endif

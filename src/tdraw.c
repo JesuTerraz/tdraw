@@ -15,6 +15,9 @@
 #define REPORT_FPS          (0)
 #define CALCULATE_PIXEL_OPS (REPORT_FPS & 1)
 
+// Concurrent kinda buggy... :(
+#define ENABLE_ASYNC        0
+
 // Let each thread know it's ID
 struct thread_input {
     int tid;
@@ -101,6 +104,39 @@ write_exit(void)
     pthread_mutex_unlock(&semaphore.mtx);
 }
 
+int
+write_mop(ModelOp *mop)
+{
+    int pops_written = 0;
+    PixelOp *pop;
+
+    // Actual Routine.
+    while (mop->pops.len)
+    {
+        pop = queue_pop(&mop->pops);
+
+        switch (pop->op)
+        {
+            case SET:
+                set_pixel(pop->pixel, pop->opts.pose);
+                break;
+            case REMOVE:
+                remove_pixel(pop->pixel, pop->opts.pose);
+                break;
+            case MOVE:
+                // This shouldn't happen...
+                break;
+            default:
+                break;
+        }
+
+        pops_written++;
+        free(pop);
+    }
+
+    return (pops_written);
+}
+
 /*
  * Pick up pixels from tqueues[wtid] and set them using
  * - set_pixel & remove_pixel
@@ -109,7 +145,6 @@ void *
 write_routine(void *arg)
 {
     // Pixel *pix;
-    PixelOp *pop;
     ModelOp *mop;
     int tid;
 
@@ -137,28 +172,7 @@ write_routine(void *arg)
         write_entry();
 
         // Actual Routine.
-        while (mop->pops.len)
-        {
-            pop = queue_pop(&mop->pops);
-
-            switch (pop->op)
-            {
-                case SET:
-                    set_pixel(pop->pixel, pop->opts.pose);
-                    break;
-                case REMOVE:
-                    remove_pixel(pop->pixel, pop->opts.pose);
-                    break;
-                case MOVE:
-                    // This shouldn't happen...
-                    break;
-                default:
-                    break;
-            }
-
-            input->pixel_ops++;
-            free(pop);
-        }
+        input->pixel_ops = write_mop(mop);
 
         // Exit Routine
         write_exit();
@@ -338,12 +352,14 @@ draw_routine(void *arg)
     return (NULL);
 }
 
+/* tdlib called functions. */
+
 /*
  * Handle library calls to set pixels. Delegates to the correct
  * queue.
 */
 void *
-balance_routine(Model *model, OperationType op)
+balance(Model *model, OperationType op)
 {
     // Entry Routine.
     PixelOp *pop;
@@ -361,12 +377,13 @@ balance_routine(Model *model, OperationType op)
     if (check_bounds(model->p.p, WINSIZE))
         return (NULL);
 
+    // Mop per thread
     for (tdx = 0; tdx < MAXTHREADS; tdx++)
     {
         mops[tdx] = malloc(sizeof(ModelOp));
     }
 
-    // Separate each pop into its mop.
+    // Separate each pop into its mop. Each thread has a boundary defined by tdx
     for (i = 0; i < model->len; i++)
     {
         pop = malloc(sizeof(PixelOp));
@@ -390,6 +407,12 @@ balance_routine(Model *model, OperationType op)
         if (!mops[tdx]->pops.len)
             continue;
 
+        if (!ENABLE_ASYNC)
+        {
+            write_mop(mops[tdx]);
+            continue;
+        }
+
         pthread_mutex_lock(&queue_mutex[tdx]);
         queue_push(&tqueues[tdx], mops[tdx]);
 
@@ -401,8 +424,6 @@ balance_routine(Model *model, OperationType op)
 
     return (NULL);
 }
-
-/* tdlib called functions. */
 
 double
 start_draw_routine()
