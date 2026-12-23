@@ -49,11 +49,13 @@ Model *create_model(Pose3D pose, Pose speed, int num_pixels, PixelDef *pixels);
 /*
  * Save model to file.
 */
-void save_model(Model *model);
+void save_model(Model *model, char *filepath);
 
 /*
  * Load model from file.
 */
 Model *load_model(Pose3D pose, Pose speed, char *filepath);
+
+PixelDef to_pixel_def(Pixel *pixel);
 
 #endif

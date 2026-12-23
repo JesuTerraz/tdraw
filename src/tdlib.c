@@ -156,13 +156,27 @@ create_model(Pose3D pose, Pose speed, int num_pixels, PixelDef *pixels)
 }
 
 void
-save_model(Model *model)
+save_model(Model *model, char *filepath)
 {
     int bytes, i;
     int fg, bg;
     char c;
+    char modelpath[MAX_FILELEN];
 
-    int fd = open("./assets/model", O_WRONLY | O_CREAT, S_IRWXU | S_IRWXG | S_IRWXO);
+    memcpy(modelpath, "\0", MAX_FILELEN);
+
+    info("saving model...");
+
+    if (MAX_FILELEN <= (int)strlen(filepath) + 9)
+    {
+        info("bad filepath, too long");
+        return;
+    }
+
+    memcpy(modelpath, "./assets/", 9);
+    strlcat(modelpath, filepath, MAX_FILELEN);
+
+    int fd = open(modelpath, O_WRONLY | O_CREAT, S_IRWXU | S_IRWXG | S_IRWXO);
     if (fd < 0)
     {
         info("Could not create file, failed save");
@@ -186,11 +200,7 @@ save_model(Model *model)
         sscanf(model->pixels[i]->buf, PIXEL_FORMAT, &fg, &bg, &c);
         info("Pixel: (%d, %d, %c)", fg, bg, c);
 
-        PixelDef pd = {
-            .c=c,
-            .colors={fg, bg},
-            .offset=model->pixels[i]->pose
-        };
+        PixelDef pd = to_pixel_def(model->pixels[i]);
 
         bytes = write(fd, &pd, sizeof(PixelDef));
         if (bytes != sizeof(PixelDef))
@@ -255,7 +265,6 @@ load_model(Pose3D pose, Pose speed, char *filepath)
 
     close(fd);
 
-    // info("Creating model (%d - %p)", num_pixels, pixels);
     m = create_model(pose, speed, num_pixels, pixels);
 
     free(pixels);
@@ -263,8 +272,19 @@ load_model(Pose3D pose, Pose speed, char *filepath)
     return (m);
 }
 
-// Model *
-// load_model_p(char *filepath)
-// {
+PixelDef
+to_pixel_def(Pixel *pixel)
+{
+    int fg, bg;
+    char c;
 
-// }
+    sscanf(pixel->buf, PIXEL_FORMAT, &fg, &bg, &c);
+
+    PixelDef pd = {
+        .c=c,
+        .colors={fg, bg},
+        .offset=pixel->pose
+    };
+
+    return pd;
+}

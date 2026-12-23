@@ -21,6 +21,7 @@ typedef enum {
     DECR_Z,
     INCR_Z,
     MERGE,
+    NAME,
     LOAD,
     COLOR,
     CHARC,

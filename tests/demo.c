@@ -36,7 +36,7 @@ create_player_model(void)
     m = create_model(p, v, 9, pixeldefs);
     (void)pixeldefs;
 
-    save_model(m);
+    save_model(m, "model");
 
     return (m);
 }

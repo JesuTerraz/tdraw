@@ -60,6 +60,10 @@ parse_input(char c)
             input.kind = INPUT_PAINT;
             input.value.paint = INCR_Z;
             break;
+        case 'v':
+            input.kind = INPUT_PAINT;
+            input.value.paint = NAME;
+            break;
         case 'm':
             input.kind = INPUT_PAINT;
             input.value.paint = MERGE;

@@ -78,7 +78,7 @@ draw_buf(char *buf, int buflen, int fd)
 static int 
 write_point(const char *buf, int buflen, Pose p)
 {
-    info("Writing to (%d, %d)", p.x, p.y);
+    debug("Writing to (%d, %d)", p.x, p.y);
 
     if (check_bounds(p, WINSIZE)) {
         return (-1);
