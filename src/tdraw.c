@@ -374,8 +374,8 @@ balance(Model *model, OperationType op)
     if (!model || !model->len)
         return (NULL);
 
-    if (check_bounds(model->p.p, WINSIZE))
-        return (NULL);
+    // if (check_bounds(model->p.p, WINSIZE))
+    //     return (NULL);
 
     // Mop per thread
     for (tdx = 0; tdx < MAXTHREADS; tdx++)

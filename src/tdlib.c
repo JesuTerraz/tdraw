@@ -105,9 +105,9 @@ move_model(Model *model, MoveCmd opt)
      * offset out of bounds will simply not be shown.
     */
     t = add_pose(model->p.p, offset);
-    if (check_bounds(t, WINSIZE)) {
-        return;
-    }
+    // if (check_bounds(t, WINSIZE)) {
+    //     return;
+    // }
 
     /* 
      * Update position.

@@ -266,6 +266,7 @@ set_color()
     if (read(STDIN_FILENO, &c, sizeof(char)) != 1)
     {
         // colors only take 1 digit.
+        remove_model(color_legend);
         return;
     }
 
@@ -273,6 +274,7 @@ set_color()
     if (color > 7 || color < 0)
     {
         // invalid color.
+        remove_model(color_legend);
         return;
     }
 
@@ -283,6 +285,7 @@ set_color()
     if (read(STDIN_FILENO, &c, sizeof(char)) != 1)
     {
         // colors only take 1 digit.
+        remove_model(color_legend);
         return;
     }
 
@@ -290,6 +293,7 @@ set_color()
     if (color > 7 || color < 0)
     {
         // invalid color.
+        remove_model(color_legend);
         return;
     }
 
